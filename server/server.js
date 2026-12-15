@@ -606,24 +606,30 @@ function travelAgencySchema() {
     '@type': 'TravelAgency',
     name: 'Endlesscape',
     url: SITE_URL,
-    description: 'Bespoke ultra-luxury travel experiences, private expeditions, and tailor-made holidays.',
+    telephone: '+91-81302-16668',
+    priceRange: '$$$$',
+    description: 'Bespoke ultra-luxury travel agency serving Delhi, Gurugram (Delhi NCR), and discerning travellers across India with private expeditions and tailor-made holidays.',
     areaServed: [
+      { '@type': 'City', name: 'New Delhi' },
+      { '@type': 'City', name: 'Delhi' },
+      { '@type': 'City', name: 'Gurugram' },
+      { '@type': 'City', name: 'Gurgaon' },
+      { '@type': 'AdministrativeArea', name: 'Delhi NCR' },
       { '@type': 'Country', name: 'India' },
       { '@type': 'Continent', name: 'Europe' },
       { '@type': 'Continent', name: 'Africa' },
       { '@type': 'Continent', name: 'Asia' },
-      { '@type': 'Continent', name: 'South America' },
-      { '@type': 'Continent', name: 'Antarctica' },
       { '@type': 'Place', name: 'Middle East' },
     ],
   };
 }
 
-function renderSsrPage({ title, description, canonicalPath, schemas = [], bodyHtml }) {
+function renderSsrPage({ title, description, canonicalPath, ogImage, ogType = 'website', schemas = [], bodyHtml }) {
   let html = getHtmlTemplate();
   const safeTitle = escapeHtml(title);
   const safeDesc = escapeHtml(description);
   const canonicalUrl = `${SITE_URL}${canonicalPath}`;
+  const imageUrl = escapeHtml(ogImage || `${SITE_URL}/assets/images/hero-poster.jpg`);
 
   html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`);
   if (/<meta\s+name="description"[^>]*>/i.test(html)) {
@@ -639,7 +645,18 @@ function renderSsrPage({ title, description, canonicalPath, schemas = [], bodyHt
     .map((s) => `<script type="application/ld+json">${JSON.stringify(s)}</script>`)
     .join('\n    ');
 
-  const headInject = `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />\n    ${schemaScripts}\n  </head>`;
+  const ogTags = `
+    <meta property="og:type" content="${escapeHtml(ogType)}" />
+    <meta property="og:title" content="${safeTitle}" />
+    <meta property="og:description" content="${safeDesc}" />
+    <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
+    <meta property="og:image" content="${imageUrl}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${safeTitle}" />
+    <meta name="twitter:description" content="${safeDesc}" />
+    <meta name="twitter:image" content="${imageUrl}" />`;
+
+  const headInject = `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />${ogTags}\n    ${schemaScripts}\n  </head>`;
   html = html.replace('</head>', headInject);
 
   html = html.replace(
@@ -668,6 +685,8 @@ app.get('/sitemap.xml', (req, res) => {
     { loc: `${SITE_URL}/`, lastmod: today, priority: '1.0' },
     { loc: `${SITE_URL}/blog`, lastmod: today, priority: '0.9' },
     { loc: `${SITE_URL}/experiences`, lastmod: today, priority: '0.8' },
+    { loc: `${SITE_URL}/luxury-travel-agency-delhi`, lastmod: today, priority: '0.85' },
+    { loc: `${SITE_URL}/luxury-travel-agency-gurugram`, lastmod: today, priority: '0.85' },
     ...publishedBlogs.map((b) => ({
       loc: `${SITE_URL}/blog/${encodeURIComponent(b.slug || b.id)}`,
       lastmod: (b.updatedAt || b.publishedAt || today).split('T')[0],
@@ -830,6 +849,8 @@ app.get(['/blog/:slug', '/blogs/:slug'], (req, res) => {
       title: `${blog.seoTitle || blog.title} | Endlesscape`,
       description: blog.metaDescription || blog.excerpt,
       canonicalPath: `/blog/${blog.slug || blog.id}`,
+      ogImage: blog.coverImage,
+      ogType: 'article',
       schemas,
       bodyHtml,
     })
@@ -883,6 +904,89 @@ app.get('/experiences', (req, res) => {
       description: 'Discover bespoke honeymoons, private island escapes, and seasonal luxury journeys around the world.',
       canonicalPath: '/experiences',
       bodyHtml: `<main style="background:#08090b;color:#fff;padding:4rem 2rem"><h1>LUXURY EXPERIENCES & SEASONAL CALENDAR</h1><p>Explore tailor-made journeys by season and travel style.</p></main>`,
+    })
+  );
+});
+
+// SSR Local SEO Landing Pages: Delhi & Gurugram (Service Area Only, No Physical Address)
+const LOCAL_CITY_PAGES = {
+  '/luxury-travel-agency-delhi': {
+    city: 'Delhi & New Delhi',
+    title: 'Luxury Travel Agency in Delhi | Bespoke International Holidays — Endlesscape',
+    description: 'Private luxury travel concierge serving South Delhi, Lutyens Delhi, and New Delhi. Custom honeymoons, private jet & yacht charters, and curated international expeditions.',
+    h1: 'BESPOKE LUXURY TRAVEL CONCIERGE IN DELHI',
+    intro: 'Serving discerning travellers across South Delhi, Chanakyapuri, Vasant Vihar, and Greater Kailash with tailor-made international journeys, private villas, and 24/7 concierge care.',
+    faqs: [
+      {
+        question: 'Does Endlesscape offer private home or video consultations in Delhi?',
+        answer: 'Yes, our senior travel specialists provide private virtual and bespoke concierge consultations for clients across New Delhi and South Delhi.'
+      },
+      {
+        question: 'Which luxury destinations are most popular from Delhi (DEL)?',
+        answer: 'Direct and seamless luxury routes from Indira Gandhi International Airport (DEL) include Italy, Switzerland, France, Japan, Maldives, Kenya, and Antarctica.'
+      }
+    ]
+  },
+  '/luxury-travel-agency-gurugram': {
+    city: 'Gurugram (Gurgaon)',
+    title: 'Luxury Travel Agency in Gurugram | Tailor-Made Holidays — Endlesscape',
+    description: 'Bespoke ultra-luxury travel designers serving Gurugram (DLF Phase 1–5, Golf Course Road, Cyber City). Custom family holidays, luxury honeymoons, and private safaris.',
+    h1: 'BESPOKE LUXURY TRAVEL CONCIERGE IN GURUGRAM',
+    intro: 'Crafted for executives, entrepreneurs, and families across Gurugram—from DLF Golf Course Road to Sohna Road—with seamless visa support, private transfers, and rarefied global access.',
+    faqs: [
+      {
+        question: 'Can Endlesscape plan custom multi-generational family trips from Gurugram?',
+        answer: 'Yes, we design end-to-end private villa stays, yacht charters, and guided cultural expeditions tailored for families travelling from Gurugram.'
+      },
+      {
+        question: 'How do I start planning a bespoke trip from Gurugram?',
+        answer: 'You can enquire online or connect directly with our concierge on WhatsApp (+91 81302 16668) for a tailored proposal within 24 hours.'
+      }
+    ]
+  }
+};
+
+app.get(['/luxury-travel-agency-delhi', '/luxury-travel-agency-gurugram'], (req, res) => {
+  const cfg = LOCAL_CITY_PAGES[req.path];
+  const db = readDB();
+  const itineraries = (db.itineraries || []).slice(0, 6);
+  const blogs = (db.blogs || []).filter((b) => b.status === 'Published').slice(0, 4);
+
+  const faqSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: cfg.faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.question,
+      acceptedAnswer: { '@type': 'Answer', text: f.answer },
+    })),
+  };
+
+  const bodyHtml = `
+    <main style="background:#08090b;color:#fff;padding:4rem 2rem;font-family:sans-serif">
+      <h1>${escapeHtml(cfg.h1)}</h1>
+      <p>${escapeHtml(cfg.intro)}</p>
+      <section>
+        <h2>Curated Luxury Journeys from ${escapeHtml(cfg.city)}</h2>
+        <ul>${itineraries.map((it) => `<li><a href="/itinerary/${escapeHtml(it.id)}">${escapeHtml(it.title)} — ${escapeHtml(it.country)}</a></li>`).join('')}</ul>
+      </section>
+      <section>
+        <h2>Travel Journal & Visa Guides</h2>
+        <ul>${blogs.map((b) => `<li><a href="/blog/${escapeHtml(b.slug || b.id)}">${escapeHtml(b.title)}</a></li>`).join('')}</ul>
+      </section>
+      <section>
+        <h2>Frequently Asked Questions</h2>
+        ${cfg.faqs.map((f) => `<div><h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p></div>`).join('')}
+      </section>
+    </main>`;
+
+  return res.status(200).type('html').send(
+    renderSsrPage({
+      title: cfg.title,
+      description: cfg.description,
+      canonicalPath: req.path,
+      schemas: [faqSchema],
+      bodyHtml,
     })
   );
 });
