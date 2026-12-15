@@ -14,6 +14,9 @@ import { AdminPanel } from './components/AdminPanel';
 import { AdminLoginModal } from './components/AdminLoginModal';
 import { ItineraryDetailPage } from './components/ItineraryDetailPage';
 import { ExperienceCategoryPage } from './components/ExperienceCategoryPage';
+import { JournalSection } from './components/JournalSection';
+import { BlogsPage } from './components/BlogsPage';
+import { BlogDetailPage } from './components/BlogDetailPage';
 import { AiConciergeChat } from './components/AiConciergeChat';
 import { useAppDispatch, useAppSelector } from './store/store';
 import { openLoginModal } from './store/slices/authSlice';
@@ -30,9 +33,12 @@ import {
   selectItineraryDetail,
   selectExperienceStyle,
   selectExperienceMonth,
+  openBlogsPage,
+  selectBlogDetail,
 } from './store/slices/uiSlice';
 import { fetchItineraries, setItineraries } from './store/slices/itinerariesSlice';
-import type { Itinerary, TravelStyle } from './types/travel';
+import { fetchBlogs } from './store/slices/blogsSlice';
+import type { BlogPost, Itinerary, TravelStyle } from './types/travel';
 import './App.css';
 
 export function App() {
@@ -43,6 +49,7 @@ export function App() {
   const {
     pageState,
     selectedItinerary,
+    selectedBlog,
     categoryTitle,
     categorySubtitle,
     selectedMonth,
@@ -55,11 +62,74 @@ export function App() {
   } = useAppSelector((state) => state.ui);
 
   const itineraries = useAppSelector((state) => state.itineraries.items);
+  const blogs = useAppSelector((state) => state.blogs.items);
 
-  // Initial fetch of live itineraries from backend
+  // Initial fetch of live itineraries & blogs from backend
   useEffect(() => {
     dispatch(fetchItineraries());
+    dispatch(fetchBlogs());
   }, [dispatch]);
+
+  // Sync URL pathname -> Redux pageState on initial load & browser back/forward
+  useEffect(() => {
+    const syncPathToState = () => {
+      if (window.location.hash.toLowerCase() === '#admin') return;
+      const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
+
+      if (pathname === '/') {
+        dispatch(navigateHome());
+      } else if (pathname === '/blog' || pathname === '/blogs') {
+        dispatch(openBlogsPage());
+      } else if (pathname.startsWith('/blog/') || pathname.startsWith('/blogs/')) {
+        const slug = decodeURIComponent(pathname.replace(/^\/blogs?\//, ''));
+        const matched = blogs.find((b) => b.slug === slug || b.id === slug);
+        if (matched) {
+          dispatch(selectBlogDetail(matched));
+        } else if (blogs.length > 0) {
+          dispatch(openBlogsPage());
+        }
+      } else if (pathname.startsWith('/itinerary/')) {
+        const id = decodeURIComponent(pathname.replace(/^\/itinerary\//, ''));
+        const matched = itineraries.find((it) => it.id === id);
+        if (matched) {
+          dispatch(selectItineraryDetail(matched));
+        }
+      } else if (pathname === '/experiences') {
+        dispatch(selectExperienceMonth('November'));
+      }
+    };
+
+    syncPathToState();
+    window.addEventListener('popstate', syncPathToState);
+    return () => window.removeEventListener('popstate', syncPathToState);
+  }, [blogs, itineraries, dispatch]);
+
+  // Keep document.title & meta description in sync on client navigation
+  useEffect(() => {
+    let nextTitle = 'Endlesscape | Tailor-Made Luxury Travel & Extraordinary Journeys';
+    let nextDesc =
+      'Endlesscape crafts award-winning luxury travel experiences, private expeditions, and tailor-made holidays across the world’s most breathtaking destinations.';
+
+    if (pageState === 'blogs') {
+      nextTitle = 'The Endlesscape Journal | Luxury Travel Stories & Insider Guides';
+      nextDesc = 'Read curated travel dispatches, visa & destination insights, and private expedition stories from Endlesscape.';
+    } else if (pageState === 'blog-detail' && selectedBlog) {
+      nextTitle = `${selectedBlog.seoTitle || selectedBlog.title} | Endlesscape`;
+      nextDesc = selectedBlog.metaDescription || selectedBlog.excerpt;
+    } else if (pageState === 'itinerary' && selectedItinerary) {
+      nextTitle = `${selectedItinerary.title} (${selectedItinerary.country}) | Endlesscape`;
+      nextDesc = selectedItinerary.tagline || selectedItinerary.description;
+    } else if (pageState === 'experience') {
+      nextTitle = `${categoryTitle} | Endlesscape`;
+      nextDesc = categorySubtitle;
+    }
+
+    document.title = nextTitle;
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) {
+      metaDesc.setAttribute('content', nextDesc);
+    }
+  }, [pageState, selectedBlog, selectedItinerary, categoryTitle, categorySubtitle]);
 
   // Global keyboard shortcut (Ctrl/Cmd + Shift + A) to open admin login / panel
   useEffect(() => {
@@ -104,6 +174,9 @@ export function App() {
   // Navigation handlers
   const handleGoHome = useCallback(() => {
     dispatch(navigateHome());
+    if (window.location.pathname !== '/') {
+      window.history.pushState({}, '', '/');
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [dispatch]);
 
@@ -130,6 +203,7 @@ export function App() {
 
   const handleSelectItinerary = useCallback((itinerary: Itinerary) => {
     dispatch(selectItineraryDetail(itinerary));
+    window.history.pushState({}, '', `/itinerary/${encodeURIComponent(itinerary.id)}`);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [dispatch]);
 
@@ -167,6 +241,18 @@ export function App() {
     }
   }, [isAuthenticated, dispatch]);
 
+  const handleOpenBlogs = useCallback(() => {
+    dispatch(openBlogsPage());
+    window.history.pushState({}, '', '/blog');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [dispatch]);
+
+  const handleSelectBlog = useCallback((blog: BlogPost) => {
+    dispatch(selectBlogDetail(blog));
+    window.history.pushState({}, '', `/blog/${encodeURIComponent(blog.slug || blog.id)}`);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [dispatch]);
+
   // Route Guard: Only authenticated administrators can access the Admin Panel
   if (pageState === 'admin') {
     if (!isAuthenticated) {
@@ -197,6 +283,7 @@ export function App() {
           dispatch(selectExperienceMonth('November'));
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
+        onSelectJournal={handleOpenBlogs}
         onOpenAdmin={handleOpenAdmin}
       />
 
@@ -235,7 +322,34 @@ export function App() {
             onWatchFilm={() => dispatch(openVideoModal())}
             onExploreFeeling={handleExploreFeeling}
           />
+
+          {/* Editorial Journal & Blogs Section */}
+          <JournalSection
+            blogs={blogs}
+            onSelectBlog={handleSelectBlog}
+            onViewAllBlogs={handleOpenBlogs}
+          />
         </>
+      )}
+
+      {/* Dedicated Blogs & Journal Listing Page */}
+      {pageState === 'blogs' && (
+        <BlogsPage
+          blogs={blogs}
+          onBack={handleGoHome}
+          onSelectBlog={handleSelectBlog}
+        />
+      )}
+
+      {/* Dedicated Single Blog Article Page */}
+      {pageState === 'blog-detail' && selectedBlog && (
+        <BlogDetailPage
+          blog={selectedBlog}
+          relatedBlogs={blogs}
+          onBackToBlogs={handleOpenBlogs}
+          onSelectBlog={handleSelectBlog}
+          onEnquire={(title) => handleOpenEnquire(title)}
+        />
       )}
 
       {/* Dedicated Experience Category Page */}

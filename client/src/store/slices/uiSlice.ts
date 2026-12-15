@@ -1,11 +1,12 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { Itinerary, TravelStyle } from '../../types/travel';
+import type { BlogPost, Itinerary, TravelStyle } from '../../types/travel';
 
-export type PageState = 'home' | 'itinerary' | 'experience' | 'admin';
+export type PageState = 'home' | 'itinerary' | 'experience' | 'blogs' | 'blog-detail' | 'admin';
 
 interface UIState {
   pageState: PageState;
   selectedItinerary: Itinerary | null;
+  selectedBlog: BlogPost | null;
   categoryTitle: string;
   categorySubtitle: string;
   selectedMonth: string | undefined;
@@ -22,6 +23,7 @@ interface UIState {
 const initialState: UIState = {
   pageState: 'home',
   selectedItinerary: null,
+  selectedBlog: null,
   categoryTitle: 'LUXURY HONEYMOONS',
   categorySubtitle:
     'Your honeymoon should be as unique as you are. Use these suggested honeymoon itineraries as a prompt and get in touch to plan something that’s truly yours.',
@@ -92,6 +94,14 @@ export const uiSlice = createSlice({
       state.selectedMonth = action.payload;
       state.pageState = 'experience';
     },
+    openBlogsPage: (state) => {
+      state.selectedBlog = null;
+      state.pageState = 'blogs';
+    },
+    selectBlogDetail: (state, action: PayloadAction<BlogPost>) => {
+      state.selectedBlog = action.payload;
+      state.pageState = 'blog-detail';
+    },
   },
 });
 
@@ -109,6 +119,8 @@ export const {
   selectItineraryDetail,
   selectExperienceStyle,
   selectExperienceMonth,
+  openBlogsPage,
+  selectBlogDetail,
 } = uiSlice.actions;
 
 export default uiSlice.reducer;

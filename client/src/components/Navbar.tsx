@@ -10,6 +10,7 @@ interface NavbarProps {
   onOpenMenu?: () => void;
   onSelectDestinations: () => void;
   onSelectExperiences: () => void;
+  onSelectJournal?: () => void;
   onOpenAdmin: () => void;
 }
 
@@ -19,6 +20,7 @@ export const Navbar = ({
   onOpenSearch,
   onSelectDestinations,
   onSelectExperiences,
+  onSelectJournal,
   onOpenAdmin,
 }: NavbarProps) => {
   const dispatch = useAppDispatch();
@@ -225,6 +227,28 @@ export const Navbar = ({
               >
                 ITINERARIES
               </a>
+
+              {onSelectJournal && (
+                <button
+                  onClick={onSelectJournal}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: '#111215',
+                    fontFamily: 'var(--font-sans)',
+                    fontSize: '0.76rem',
+                    fontWeight: 600,
+                    letterSpacing: '0.14em',
+                    textTransform: 'uppercase',
+                    cursor: 'pointer',
+                    padding: '0.5rem 0',
+                    transition: 'var(--transition-fast)',
+                  }}
+                  className="nav-link nav-link-scrolled"
+                >
+                  JOURNAL
+                </button>
+              )}
             </nav>
           </div>
 
@@ -487,6 +511,16 @@ export const Navbar = ({
                   });
                 },
               },
+              ...(onSelectJournal
+                ? [
+                    {
+                      title: 'EDITORIAL JOURNAL & BLOGS',
+                      subtitle: 'Field notes, insider essays & rarefied dispatches',
+                      icon: Sparkles,
+                      action: () => closeMenuAnd(onSelectJournal),
+                    },
+                  ]
+                : []),
               {
                 title: 'OUR PHILOSOPHY',
                 subtitle: 'Every journey starts with a feeling',

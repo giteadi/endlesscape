@@ -55,14 +55,73 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
+const DEFAULT_BLOGS = [
+  {
+    id: 'blog-sahara-silence',
+    slug: 'silence-of-the-sahara-astronomer-camp',
+    title: 'THE SILENCE OF THE SAHARA: INSIDE OUR PRIVATE ASTRONOMER CAMP',
+    subtitle: 'Why the world’s most sought-after luxury is no longer a marble lobby, but an uninterrupted horizon.',
+    category: 'EXPEDITION JOURNAL',
+    author: 'Elena Vance, Editorial Director',
+    readTime: '6 MIN READ',
+    coverImage: 'https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?auto=format&fit=crop&w=1600&q=85',
+    excerpt: 'Deep beyond the Erg Chebbi dunes, a lantern-lit canvas sanctuary awaits—complete with a resident astrophysicist and wood-fired Berber gastronomy.',
+    content: `There is a particular hour in the Moroccan Sahara—twenty minutes after sunset—when the terracotta dunes cool from amber to indigo and the first constellations pierce the desert ceiling.\n\n## Beyond the Conventional Safari\n\nModern luxury travellers are increasingly turning away from predictable five-star corridors toward experiences defined by rarity and stillness. At Endlesscape, our private desert encampments are erected exclusively for one party at a time, miles from any commercial route.\n\n## Dining Under Zero Light Pollution\n\nAs evening settles, a private chef prepares slow-braised Atlas lamb over aromatic cedar embers while an Oxford-trained astrophysicist guides you through the southern sky using research-grade optics. Every detail is calibrated to evoke awe without sacrificing effortless comfort.`,
+    tags: ['Morocco', 'Sahara', 'Private Camp', 'Stargazing'],
+    status: 'Published',
+    featured: true,
+    publishedAt: '2026-11-18T10:00:00.000Z',
+    updatedAt: '2026-11-18T10:00:00.000Z'
+  },
+  {
+    id: 'blog-kyoto-after-hours',
+    slug: 'kyoto-after-hours-private-temple-access',
+    title: 'KYOTO AFTER HOURS: PRIVATE ACCESS TO ANCIENT ZEN SANCTUARIES',
+    subtitle: 'Stepping past the velvet rope into Kyoto’s hidden tea houses, master ateliers, and moonlit moss gardens.',
+    category: 'CULTURE & GASTRONOMY',
+    author: 'Kenji Takahashi, Asia Specialist',
+    readTime: '5 MIN READ',
+    coverImage: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=1600&q=85',
+    excerpt: 'When the daytime crowds depart Arashiyama, a quiet key turns in a 400-year-old wooden gate—opening Kyoto as few outsiders ever witness it.',
+    content: `To experience Kyoto in silence is to understand why emperors and poets guarded its gardens for centuries. Through longstanding personal relationships with head monks and hereditary artisans, Endlesscape arranges private twilight entry long after public hours close.\n\n## The Art of Kaiseki in Seclusion\n\nFollowing a guided meditation beside raked white gravel, guests are escorted to an unmarked machiya townhouse in Gion. Here, a third-generation chef serves an eleven-course seasonal kaiseki menu paired with rare small-batch junmai daiginjo sake.\n\n## Bespoke Craftsmanship\n\nThe following morning, visit a private kimono-dyeing studio and a centuries-old swordsmith workshop, turning observation into deeply personal cultural immersion.`,
+    tags: ['Japan', 'Kyoto', 'Private Access', 'Gastronomy'],
+    status: 'Published',
+    featured: false,
+    publishedAt: '2026-11-05T09:30:00.000Z',
+    updatedAt: '2026-11-05T09:30:00.000Z'
+  },
+  {
+    id: 'blog-antarctica-superyacht',
+    slug: 'sailing-the-white-continent-private-icebreaker',
+    title: 'SAILING THE WHITE CONTINENT: ABOARD A PRIVATE ICE-CLASS EXPLORER',
+    subtitle: 'Helicopter landings on untouched glaciers, polar kayaking, and champagne on the seventh continent.',
+    category: 'POLAR & MARINE',
+    author: 'Marcus Sterling, Chief Concierge',
+    readTime: '7 MIN READ',
+    coverImage: 'https://images.unsplash.com/photo-1517411032315-54ef2cb783bb?auto=format&fit=crop&w=1600&q=85',
+    excerpt: 'Cross the Drake Passage in stabilizers-engaged serenity or fly directly to King George Island to board your private polar expedition vessel.',
+    content: `Antarctica humbles even the most seasoned global explorer. Towering tabular icebergs drift like cathedrals of sapphire glass while humpback whales surface beside your Zodiac.\n\n## Fly-Cruise Without Compromise\n\nFor travellers short on time, private charter flights from Punta Arenas bypass the Drake Passage altogether, landing directly on the Antarctic Peninsula where your ice-class yacht awaits.\n\n## Expedition Meets Sanctuary\n\nAfter mornings spent snowshoeing along virgin ridges with polar biologists, return aboard for Scandinavian sauna sessions, heated observation lounges, and cellar-curated vintages overlooking Lemaire Channel.`,
+    tags: ['Antarctica', 'Polar', 'Superyacht', 'Expedition'],
+    status: 'Published',
+    featured: false,
+    publishedAt: '2026-10-22T14:15:00.000Z',
+    updatedAt: '2026-10-22T14:15:00.000Z'
+  }
+];
+
 // Helper to read and write database
 function readDB() {
   try {
     const raw = fs.readFileSync(DB_PATH, 'utf-8');
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed.blogs)) {
+      parsed.blogs = DEFAULT_BLOGS;
+      writeDB(parsed);
+    }
+    return parsed;
   } catch (err) {
     console.error('Error reading database:', err);
-    return { itineraries: [], enquiries: [] };
+    return { itineraries: [], enquiries: [], blogs: DEFAULT_BLOGS };
   }
 }
 
@@ -123,12 +182,17 @@ app.get('/api/stats', (req, res) => {
   const newEnquiries = db.enquiries.filter(e => e.status === 'New').length;
   const proposalsSent = db.enquiries.filter(e => e.status === 'Proposal Sent').length;
   const totalItineraries = db.itineraries.length;
+  const blogs = db.blogs || [];
+  const totalBlogs = blogs.length;
+  const publishedBlogs = blogs.filter(b => b.status === 'Published').length;
 
   res.json({
     totalEnquiries,
     newEnquiries,
     proposalsSent,
     totalItineraries,
+    totalBlogs,
+    publishedBlogs,
     estimatedPipeline: `£${(totalEnquiries * 12500).toLocaleString()}`,
   });
 });
@@ -295,6 +359,195 @@ app.delete('/api/enquiries/:id', (req, res) => {
   res.json({ message: 'Enquiry archived/deleted' });
 });
 
+// ==========================================
+// BLOGS / EDITORIAL JOURNAL CRUD ENDPOINTS
+// ==========================================
+
+function slugifyTitle(title) {
+  return (title || 'untitled-journal')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80) || `journal-${Date.now()}`;
+}
+
+// GET all blogs (supports ?status=Published|Draft, ?category=..., ?search=...)
+app.get('/api/blogs', (req, res) => {
+  const db = readDB();
+  let items = db.blogs || [];
+  const { status, category, search } = req.query;
+
+  if (status && status !== 'all') {
+    items = items.filter(b => (b.status || 'Published').toLowerCase() === String(status).toLowerCase());
+  }
+
+  if (category && category !== 'all') {
+    items = items.filter(b => (b.category || '').toLowerCase() === String(category).toLowerCase());
+  }
+
+  if (search) {
+    const q = String(search).toLowerCase().trim();
+    items = items.filter(b =>
+      (b.title || '').toLowerCase().includes(q) ||
+      (b.subtitle || '').toLowerCase().includes(q) ||
+      (b.excerpt || '').toLowerCase().includes(q) ||
+      (b.category || '').toLowerCase().includes(q) ||
+      (Array.isArray(b.tags) && b.tags.some(t => t.toLowerCase().includes(q)))
+    );
+  }
+
+  res.json(items);
+});
+
+// GET single blog by ID or slug
+app.get('/api/blogs/:id', (req, res) => {
+  const db = readDB();
+  const item = (db.blogs || []).find(b => b.id === req.params.id || b.slug === req.params.id);
+  if (!item) {
+    return res.status(404).json({ error: 'Blog post not found' });
+  }
+  res.json(item);
+});
+
+// POST Create blog post (Admin)
+app.post('/api/blogs', (req, res) => {
+  const db = readDB();
+  if (!Array.isArray(db.blogs)) db.blogs = [];
+
+  const title = (req.body.title || 'UNTITLED EDITORIAL').trim().toUpperCase();
+  const now = new Date().toISOString();
+  const contentText = (req.body.content || '').trim();
+  const wordCount = contentText ? contentText.split(/\s+/).length : 120;
+  const computedReadTime = `${Math.max(2, Math.ceil(wordCount / 180))} MIN READ`;
+
+  const newBlog = {
+    id: req.body.id || `blog-${Date.now()}`,
+    slug: req.body.slug ? slugifyTitle(req.body.slug) : `${slugifyTitle(title)}-${Date.now().toString().slice(-4)}`,
+    title,
+    seoTitle: (req.body.seoTitle || '').trim(),
+    metaDescription: (req.body.metaDescription || '').trim(),
+    subtitle: (req.body.subtitle || 'A bespoke editorial dispatch from our global specialists.').trim(),
+    category: (req.body.category || 'EXPEDITION JOURNAL').trim().toUpperCase(),
+    author: (req.body.author || 'Chief Concierge').trim(),
+    readTime: (req.body.readTime || computedReadTime).trim().toUpperCase(),
+    coverImage: req.body.coverImage || 'https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?auto=format&fit=crop&w=1600&q=85',
+    imageAlt: (req.body.imageAlt || title).trim(),
+    excerpt: (req.body.excerpt || contentText.slice(0, 180) || 'Curated perspectives on ultra-luxury travel.').trim(),
+    content: contentText || 'Editorial narrative coming soon.',
+    faqs: Array.isArray(req.body.faqs)
+      ? req.body.faqs.filter(f => f && f.question && f.answer).map(f => ({
+          question: String(f.question).trim(),
+          answer: String(f.answer).trim()
+        }))
+      : [],
+    tags: Array.isArray(req.body.tags)
+      ? req.body.tags
+      : typeof req.body.tags === 'string'
+        ? req.body.tags.split(',').map(t => t.trim()).filter(Boolean)
+        : ['Luxury Travel'],
+    status: req.body.status === 'Draft' ? 'Draft' : 'Published',
+    featured: Boolean(req.body.featured),
+    publishedAt: req.body.publishedAt || now,
+    updatedAt: now,
+  };
+
+  if (newBlog.featured) {
+    db.blogs = db.blogs.map(b => ({ ...b, featured: false }));
+  }
+
+  db.blogs.unshift(newBlog);
+  writeDB(db);
+  res.status(201).json(newBlog);
+});
+
+// PUT Update blog post (Admin)
+app.put('/api/blogs/:id', (req, res) => {
+  const db = readDB();
+  if (!Array.isArray(db.blogs)) db.blogs = [];
+  const index = db.blogs.findIndex(b => b.id === req.params.id);
+  if (index === -1) {
+    return res.status(404).json({ error: 'Blog post not found' });
+  }
+
+  const existing = db.blogs[index];
+  const updatedTitle = req.body.title !== undefined ? String(req.body.title).trim().toUpperCase() : existing.title;
+  const updatedTags = Array.isArray(req.body.tags)
+    ? req.body.tags
+    : typeof req.body.tags === 'string'
+      ? req.body.tags.split(',').map(t => t.trim()).filter(Boolean)
+      : existing.tags;
+
+  const updated = {
+    ...existing,
+    ...req.body,
+    id: req.params.id,
+    title: updatedTitle,
+    seoTitle: req.body.seoTitle !== undefined ? String(req.body.seoTitle).trim() : (existing.seoTitle || ''),
+    metaDescription: req.body.metaDescription !== undefined ? String(req.body.metaDescription).trim() : (existing.metaDescription || ''),
+    imageAlt: req.body.imageAlt !== undefined ? String(req.body.imageAlt).trim() : (existing.imageAlt || updatedTitle),
+    faqs: Array.isArray(req.body.faqs)
+      ? req.body.faqs.filter(f => f && f.question && f.answer).map(f => ({
+          question: String(f.question).trim(),
+          answer: String(f.answer).trim()
+        }))
+      : (existing.faqs || []),
+    category: req.body.category !== undefined ? String(req.body.category).trim().toUpperCase() : existing.category,
+    tags: updatedTags,
+    slug: req.body.slug ? slugifyTitle(req.body.slug) : existing.slug,
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (updated.featured) {
+    db.blogs = db.blogs.map(b => (b.id === req.params.id ? updated : { ...b, featured: false }));
+  } else {
+    db.blogs[index] = updated;
+  }
+
+  writeDB(db);
+  res.json(updated);
+});
+
+// PATCH Partial update blog post (e.g., status or featured toggle)
+app.patch('/api/blogs/:id', (req, res) => {
+  const db = readDB();
+  if (!Array.isArray(db.blogs)) db.blogs = [];
+  const index = db.blogs.findIndex(b => b.id === req.params.id);
+  if (index === -1) {
+    return res.status(404).json({ error: 'Blog post not found' });
+  }
+
+  const updated = {
+    ...db.blogs[index],
+    ...req.body,
+    id: req.params.id,
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (req.body.featured === true) {
+    db.blogs = db.blogs.map(b => (b.id === req.params.id ? updated : { ...b, featured: false }));
+  } else {
+    db.blogs[index] = updated;
+  }
+
+  writeDB(db);
+  res.json(updated);
+});
+
+// DELETE blog post (Admin)
+app.delete('/api/blogs/:id', (req, res) => {
+  const db = readDB();
+  if (!Array.isArray(db.blogs)) db.blogs = [];
+  const initialLength = db.blogs.length;
+  db.blogs = db.blogs.filter(b => b.id !== req.params.id);
+
+  if (db.blogs.length === initialLength) {
+    return res.status(404).json({ error: 'Blog post not found' });
+  }
+
+  writeDB(db);
+  res.json({ message: 'Blog post deleted successfully' });
+});
+
 // AI Concierge Chat RAG Endpoint
 app.post('/api/chat', async (req, res) => {
   try {
@@ -317,6 +570,336 @@ app.post('/api/chat', async (req, res) => {
       error: 'An unexpected error occurred while consulting the travel concierge.',
     });
   }
+});
+
+// ==========================================
+// SEO: ROBOTS.TXT, DYNAMIC SITEMAP.XML & SSR HTML
+// ==========================================
+
+const SITE_URL = 'https://endlesscape.com';
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getHtmlTemplate() {
+  const candidates = [
+    path.join(__dirname, '..', 'client', 'dist', 'index.html'),
+    '/var/www/covershield/index.html',
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return fs.readFileSync(candidate, 'utf-8');
+    }
+  }
+  return '<!doctype html><html lang="en"><head><meta charset="UTF-8" /><title>Endlesscape</title><meta name="description" content="" /></head><body><div id="root"></div></body></html>';
+}
+
+function travelAgencySchema() {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'TravelAgency',
+    name: 'Endlesscape',
+    url: SITE_URL,
+    description: 'Bespoke ultra-luxury travel experiences, private expeditions, and tailor-made holidays.',
+    areaServed: [
+      { '@type': 'Country', name: 'India' },
+      { '@type': 'Continent', name: 'Europe' },
+      { '@type': 'Continent', name: 'Africa' },
+      { '@type': 'Continent', name: 'Asia' },
+      { '@type': 'Continent', name: 'South America' },
+      { '@type': 'Continent', name: 'Antarctica' },
+      { '@type': 'Place', name: 'Middle East' },
+    ],
+  };
+}
+
+function renderSsrPage({ title, description, canonicalPath, schemas = [], bodyHtml }) {
+  let html = getHtmlTemplate();
+  const safeTitle = escapeHtml(title);
+  const safeDesc = escapeHtml(description);
+  const canonicalUrl = `${SITE_URL}${canonicalPath}`;
+
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`);
+  if (/<meta\s+name="description"[^>]*>/i.test(html)) {
+    html = html.replace(
+      /<meta\s+name="description"[^>]*>/i,
+      `<meta name="description" content="${safeDesc}" />`
+    );
+  } else {
+    html = html.replace('</head>', `  <meta name="description" content="${safeDesc}" />\n  </head>`);
+  }
+
+  const schemaScripts = [travelAgencySchema(), ...schemas]
+    .map((s) => `<script type="application/ld+json">${JSON.stringify(s)}</script>`)
+    .join('\n    ');
+
+  const headInject = `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />\n    ${schemaScripts}\n  </head>`;
+  html = html.replace('</head>', headInject);
+
+  html = html.replace(
+    /<div id="root"><\/div>/i,
+    `<div id="root">${bodyHtml}</div>`
+  );
+
+  return html;
+}
+
+// Dynamic robots.txt (blocks admin routes)
+app.get('/robots.txt', (req, res) => {
+  res.type('text/plain').send(
+    `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/admin\n\nSitemap: ${SITE_URL}/sitemap.xml\n`
+  );
+});
+
+// Dynamic sitemap.xml generated from database.json
+app.get('/sitemap.xml', (req, res) => {
+  const db = readDB();
+  const publishedBlogs = (db.blogs || []).filter((b) => b.status === 'Published');
+  const itineraries = db.itineraries || [];
+  const today = new Date().toISOString().split('T')[0];
+
+  const urls = [
+    { loc: `${SITE_URL}/`, lastmod: today, priority: '1.0' },
+    { loc: `${SITE_URL}/blog`, lastmod: today, priority: '0.9' },
+    { loc: `${SITE_URL}/experiences`, lastmod: today, priority: '0.8' },
+    ...publishedBlogs.map((b) => ({
+      loc: `${SITE_URL}/blog/${encodeURIComponent(b.slug || b.id)}`,
+      lastmod: (b.updatedAt || b.publishedAt || today).split('T')[0],
+      priority: '0.85',
+    })),
+    ...itineraries.map((it) => ({
+      loc: `${SITE_URL}/itinerary/${encodeURIComponent(it.id)}`,
+      lastmod: today,
+      priority: '0.8',
+    })),
+  ];
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+    .map(
+      (u) =>
+        `  <url>\n    <loc>${escapeHtml(u.loc)}</loc>\n    <lastmod>${escapeHtml(u.lastmod)}</lastmod>\n    <priority>${u.priority}</priority>\n  </url>`
+    )
+    .join('\n')}\n</urlset>`;
+
+  res.type('application/xml').send(xml);
+});
+
+// SSR Home Page
+app.get('/', (req, res) => {
+  const db = readDB();
+  const publishedBlogs = (db.blogs || []).filter((b) => b.status === 'Published').slice(0, 6);
+  const itineraries = (db.itineraries || []).slice(0, 8);
+
+  const bodyHtml = `
+    <main style="background:#08090b;color:#fff;padding:4rem 2rem;font-family:sans-serif">
+      <h1>THE LUXURY TRAVEL EXPERTS</h1>
+      <p>Tailor-made trips, private expeditions, and award-winning luxury travel journeys across the globe.</p>
+      <section>
+        <h2>Curated Itineraries</h2>
+        <ul>${itineraries.map((it) => `<li><a href="/itinerary/${escapeHtml(it.id)}">${escapeHtml(it.title)} — ${escapeHtml(it.country)}</a></li>`).join('')}</ul>
+      </section>
+      <section>
+        <h2>The Endlesscape Journal</h2>
+        <ul>${publishedBlogs.map((b) => `<li><a href="/blog/${escapeHtml(b.slug || b.id)}">${escapeHtml(b.title)}</a> — ${escapeHtml(b.excerpt)}</li>`).join('')}</ul>
+      </section>
+    </main>`;
+
+  res.status(200).type('html').send(
+    renderSsrPage({
+      title: 'Endlesscape | Tailor-Made Luxury Travel & Extraordinary Journeys',
+      description: 'Endlesscape crafts award-winning luxury travel experiences, private expeditions, and tailor-made holidays across the world’s most breathtaking destinations.',
+      canonicalPath: '/',
+      bodyHtml,
+    })
+  );
+});
+
+// SSR Blog Listing Page
+app.get(['/blog', '/blogs'], (req, res) => {
+  const db = readDB();
+  const publishedBlogs = (db.blogs || []).filter((b) => b.status === 'Published');
+
+  const bodyHtml = `
+    <main style="background:#08090b;color:#fff;padding:4rem 2rem;font-family:sans-serif">
+      <h1>STORIES OF REMARKABLE PLACES — THE ENDLESSCAPE JOURNAL</h1>
+      <p>Intimate dispatches, insider itineraries, and reflections on the art of transformative travel.</p>
+      ${publishedBlogs
+        .map(
+          (b) => `
+        <article>
+          <h2><a href="/blog/${escapeHtml(b.slug || b.id)}">${escapeHtml(b.title)}</a></h2>
+          <p>${escapeHtml(b.subtitle)}</p>
+          <p>${escapeHtml(b.excerpt)}</p>
+        </article>`
+        )
+        .join('')}
+    </main>`;
+
+  res.status(200).type('html').send(
+    renderSsrPage({
+      title: 'The Endlesscape Journal | Luxury Travel Stories & Insider Guides',
+      description: 'Read curated travel dispatches, visa & destination insights, and private expedition stories from Endlesscape.',
+      canonicalPath: '/blog',
+      bodyHtml,
+    })
+  );
+});
+
+// SSR Single Blog Article Page (HTTP 200 if found, real HTTP 404 if not found)
+app.get(['/blog/:slug', '/blogs/:slug'], (req, res) => {
+  const db = readDB();
+  const slugParam = decodeURIComponent(req.params.slug);
+  const blog = (db.blogs || []).find(
+    (b) => b.status === 'Published' && (b.slug === slugParam || b.id === slugParam)
+  );
+
+  if (!blog) {
+    return res.status(404).type('html').send(
+      renderSsrPage({
+        title: '404 — Article Not Found | Endlesscape',
+        description: 'The requested journal article could not be found.',
+        canonicalPath: `/blog/${slugParam}`,
+        bodyHtml: `<main style="background:#08090b;color:#fff;padding:4rem 2rem"><h1>404 — Article Not Found</h1><p>Return to <a href="/blog">The Endlesscape Journal</a>.</p></main>`,
+      })
+    );
+  }
+
+  const paragraphs = (blog.content || '')
+    .split(/\n\s*\n/)
+    .filter(Boolean)
+    .map((block) =>
+      block.startsWith('## ')
+        ? `<h2>${escapeHtml(block.replace(/^##\s+/, ''))}</h2>`
+        : `<p>${escapeHtml(block)}</p>`
+    )
+    .join('\n');
+
+  const faqs = Array.isArray(blog.faqs) ? blog.faqs.filter((f) => f.question && f.answer) : [];
+  const faqHtml = faqs.length
+    ? `<section><h2>Frequently Asked Questions</h2>${faqs
+        .map((f) => `<div><h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p></div>`)
+        .join('')}</section>`
+    : '';
+
+  const articleSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: blog.seoTitle || blog.title,
+    description: blog.metaDescription || blog.excerpt,
+    image: blog.coverImage,
+    author: { '@type': 'Person', name: blog.author || 'Chief Concierge' },
+    publisher: { '@type': 'Organization', name: 'Endlesscape' },
+    datePublished: blog.publishedAt,
+    dateModified: blog.updatedAt || blog.publishedAt,
+    mainEntityOfPage: `${SITE_URL}/blog/${blog.slug || blog.id}`,
+  };
+
+  const schemas = [articleSchema];
+  if (faqs.length > 0) {
+    schemas.push({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: faqs.map((f) => ({
+        '@type': 'Question',
+        name: f.question,
+        acceptedAnswer: { '@type': 'Answer', text: f.answer },
+      })),
+    });
+  }
+
+  const bodyHtml = `
+    <main style="background:#08090b;color:#fff;padding:4rem 2rem;font-family:sans-serif">
+      <article>
+        <p>${escapeHtml(blog.category)} • ${escapeHtml(blog.author)} • ${escapeHtml(blog.readTime)}</p>
+        <h1>${escapeHtml(blog.title)}</h1>
+        <p><em>${escapeHtml(blog.subtitle)}</em></p>
+        <img src="${escapeHtml(blog.coverImage)}" alt="${escapeHtml(blog.imageAlt || blog.title)}" />
+        ${paragraphs}
+        ${faqHtml}
+      </article>
+    </main>`;
+
+  return res.status(200).type('html').send(
+    renderSsrPage({
+      title: `${blog.seoTitle || blog.title} | Endlesscape`,
+      description: blog.metaDescription || blog.excerpt,
+      canonicalPath: `/blog/${blog.slug || blog.id}`,
+      schemas,
+      bodyHtml,
+    })
+  );
+});
+
+// SSR Itinerary Detail Page (HTTP 200 if found, real HTTP 404 if not found)
+app.get('/itinerary/:id', (req, res) => {
+  const db = readDB();
+  const item = (db.itineraries || []).find((it) => it.id === req.params.id);
+
+  if (!item) {
+    return res.status(404).type('html').send(
+      renderSsrPage({
+        title: '404 — Itinerary Not Found | Endlesscape',
+        description: 'The requested luxury itinerary could not be found.',
+        canonicalPath: `/itinerary/${req.params.id}`,
+        bodyHtml: `<main style="background:#08090b;color:#fff;padding:4rem 2rem"><h1>404 — Itinerary Not Found</h1><p>Return to <a href="/">Endlesscape</a>.</p></main>`,
+      })
+    );
+  }
+
+  const bodyHtml = `
+    <main style="background:#08090b;color:#fff;padding:4rem 2rem;font-family:sans-serif">
+      <article>
+        <p>${escapeHtml(item.country)} • ${item.nights} NIGHTS • ${escapeHtml(item.startingPrice)}</p>
+        <h1>${escapeHtml(item.title)}</h1>
+        <p>${escapeHtml(item.tagline)}</p>
+        <p>${escapeHtml(item.description)}</p>
+        ${(item.itineraryOutline || [])
+          .map((d) => `<section><h2>${escapeHtml(d.day)}: ${escapeHtml(d.title)}</h2><p>${escapeHtml(d.detail)}</p></section>`)
+          .join('')}
+      </article>
+    </main>`;
+
+  return res.status(200).type('html').send(
+    renderSsrPage({
+      title: `${item.title} (${item.country}) | Endlesscape`,
+      description: item.tagline || item.description,
+      canonicalPath: `/itinerary/${item.id}`,
+      bodyHtml,
+    })
+  );
+});
+
+// SSR Experiences Page
+app.get('/experiences', (req, res) => {
+  res.status(200).type('html').send(
+    renderSsrPage({
+      title: 'Luxury Experiences & Seasonal Travel Calendar | Endlesscape',
+      description: 'Discover bespoke honeymoons, private island escapes, and seasonal luxury journeys around the world.',
+      canonicalPath: '/experiences',
+      bodyHtml: `<main style="background:#08090b;color:#fff;padding:4rem 2rem"><h1>LUXURY EXPERIENCES & SEASONAL CALENDAR</h1><p>Explore tailor-made journeys by season and travel style.</p></main>`,
+    })
+  );
+});
+
+// Real HTTP 404 for unknown non-API routes
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api/') || req.path.startsWith('/assets/')) {
+    return next();
+  }
+  return res.status(404).type('html').send(
+    renderSsrPage({
+      title: '404 — Page Not Found | Endlesscape',
+      description: 'The page you are looking for does not exist.',
+      canonicalPath: req.path,
+      bodyHtml: `<main style="background:#08090b;color:#fff;padding:4rem 2rem"><h1>404 — Page Not Found</h1><p>Return to <a href="/">Endlesscape Home</a> or <a href="/blog">The Endlesscape Journal</a>.</p></main>`,
+    })
+  );
 });
 
 app.listen(PORT, () => {

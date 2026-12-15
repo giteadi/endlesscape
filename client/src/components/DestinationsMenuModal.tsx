@@ -29,7 +29,7 @@ interface SuggestionItem {
   title: string;
   subtitle: string;
   icon: 'pin' | 'compass' | 'heart' | 'calendar';
-  data?: any;
+  data?: Itinerary | TravelStyle | string;
 }
 
 export const DestinationsMenuModal: React.FC<DestinationsMenuModalProps> = ({

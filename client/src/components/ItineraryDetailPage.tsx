@@ -60,7 +60,8 @@ export const ItineraryDetailPage: React.FC<ItineraryDetailPageProps> = ({
   // Scroll to top on itinerary change
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
-    setCurrentSlide(0);
+    const timer = setTimeout(() => setCurrentSlide(0), 0);
+    return () => clearTimeout(timer);
   }, [itinerary.id]);
 
   // Share link handler

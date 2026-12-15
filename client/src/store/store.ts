@@ -3,6 +3,7 @@ import { useDispatch, useSelector, type TypedUseSelectorHook } from 'react-redux
 import authReducer from './slices/authSlice';
 import uiReducer from './slices/uiSlice';
 import itinerariesReducer from './slices/itinerariesSlice';
+import blogsReducer from './slices/blogsSlice';
 import chatReducer from './slices/chatSlice';
 
 export const store = configureStore({
@@ -10,6 +11,7 @@ export const store = configureStore({
     auth: authReducer,
     ui: uiReducer,
     itineraries: itinerariesReducer,
+    blogs: blogsReducer,
     chat: chatReducer,
   },
   devTools: import.meta.env.DEV,

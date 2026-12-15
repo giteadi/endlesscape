@@ -13,7 +13,7 @@ This document details the live production deployment, hosting architecture, serv
 | **Alternate Domain** | `https://getashokaazzwels.shop` | Managed in Hostinger Portfolio |
 | **Public IPv4** | `195.35.45.17` | Static VPS IP |
 | **Public IPv6** | `2a02:4780:12:1e1e::1` | Configured on Hostinger Cloud |
-| **Profile 1 (Standard User)** | User: `aditya` \| Login Password: `1234` | SSH Key: `~/.ssh/id_ed25519` |
+| **Profile 1 (Standard User)** | User: `aditya` \| Login Password: `1234` | SSH Key: `~/.ssh/id_ed25519` (Passphrase: `1234`) |
 | **Profile 2 (Root / Admin)** | Switch: `sudo -i` \| Password: `RuhiRiya@12345` | System & domain services root |
 | **Security Service** | Fail2ban (`f2b-sshd`) Active | Ban on repeated failed login attempts |
 | **Hostinger VM ID** | `749165` | KVM 2 Plan (Data Center: 13) |
@@ -91,19 +91,28 @@ The backend API is managed as a daemon using PM2 under user `aditya`.
 
 ## ✦ Nginx Configuration
 
-File: `/etc/nginx/sites-available/covershield`
+File: `/etc/nginx/sites-available/endlesscape` (with SSR proxy `@ssr` to Express on port `5001` for HTML, `sitemap.xml`, `robots.txt`, and `/api/`):
 
 ```nginx
 server {
-    server_name getashokaazzwels.shop www.getashokaazzwels.shop;
+    server_name endlesscape.com www.endlesscape.com;
     root /var/www/covershield;
     index index.html;
     
     client_max_body_size 100M;
     
-    # Single Page Application fallback
+    # Serve static files if present, otherwise proxy to Express SSR (200/404, SEO tags, JSON-LD)
     location / {
-        try_files $uri $uri/ /index.html;
+        try_files $uri @ssr;
+    }
+
+    location @ssr {
+        proxy_pass http://127.0.0.1:5001;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
 
     # Reverse proxy to Node Express API
@@ -125,17 +134,12 @@ server {
         add_header Cache-Control "public, no-transform";
     }
 
+    listen [::]:443 ssl ipv6only=on;
     listen 443 ssl;
-    ssl_certificate /etc/letsencrypt/live/getashokaazzwels.shop/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/getashokaazzwels.shop/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/endlesscape.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/endlesscape.com/privkey.pem;
     include /etc/letsencrypt/options-ssl-nginx.conf;
     ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
-}
-
-server {
-    listen 80;
-    server_name getashokaazzwels.shop www.getashokaazzwels.shop;
-    return 301 https://$host$request_uri;
 }
 ```
 
@@ -147,7 +151,7 @@ server {
 
 | Profile | Identifier | Password / Auth | Purpose & Permissions |
 | :--- | :--- | :--- | :--- |
-| **Profile 1 (Standard)** | `aditya` | Login Pass: `1234`<br>SSH Key: `~/.ssh/id_ed25519` | Application base: `/home/aditya/endlesscape`<br>Manages PM2 daemon (`endlesscape-api`), code syncing, and local builds. |
+| **Profile 1 (Standard)** | `aditya` | Login Pass: `1234`<br>SSH Key: `~/.ssh/id_ed25519` (Passphrase: `1234`) | Application base: `/home/aditya/endlesscape`<br>Manages PM2 daemon (`endlesscape-api`), code syncing, and local builds. |
 | **Profile 2 (Root / System)** | `root` | Switch via: `sudo -i`<br>Root Pass: `RuhiRiya@12345` | Manages root-level services: Nginx (`/etc/nginx`), Let's Encrypt SSL, web root `/var/www/covershield`, domain configs for `getashokaazzwels.shop`, and system daemons. |
 
 ### 2. Domain Management Under Root
@@ -184,16 +188,20 @@ server {
 ## ✦ Full Update & Deployment Pipeline
 
 To deploy new code updates:
-1. **Build locally**:
+1. **Unlock SSH key in `ssh-agent`** (avoids passphrase prompts & Fail2ban lockouts):
    ```bash
-   npm --prefix client run build
+   sshpass -P "passphrase" -p "1234" ssh-add ~/.ssh/id_ed25519
    ```
-2. **Sync files to VPS**:
+2. **Lint & Build locally**:
+   ```bash
+   npm --prefix client run lint && npm --prefix client run build
+   ```
+3. **Sync files to VPS** (always exclude live `data/database.json`, `uploads`, and `.env` so production data is preserved):
    ```bash
    rsync -avz --delete -e "ssh -i ~/.ssh/id_ed25519" client/dist/ aditya@195.35.45.17:/home/aditya/endlesscape/client/dist/
-   rsync -avz --exclude 'node_modules' -e "ssh -i ~/.ssh/id_ed25519" server/ aditya@195.35.45.17:/home/aditya/endlesscape/server/
+   rsync -avz --exclude 'node_modules' --exclude 'data/database.json' --exclude 'uploads' --exclude '.env' -e "ssh -i ~/.ssh/id_ed25519" server/ aditya@195.35.45.17:/home/aditya/endlesscape/server/
    ```
-3. **Execute deployment script on VPS**:
+4. **Execute deployment script & restart PM2 on VPS**:
    ```bash
-   ssh -i ~/.ssh/id_ed25519 aditya@195.35.45.17 "sudo /home/aditya/endlesscape/deploy_nginx.sh && pm2 restart endlesscape-api"
+   ssh -i ~/.ssh/id_ed25519 aditya@195.35.45.17 "echo 'RuhiRiya@12345' | sudo -S /home/aditya/endlesscape/deploy_nginx.sh && pm2 restart endlesscape-api"
    ```

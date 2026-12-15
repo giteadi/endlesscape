@@ -60,3 +60,30 @@ export interface TripPlannerState {
   phone: string;
   notes: string;
 }
+
+export interface BlogFAQ {
+  question: string;
+  answer: string;
+}
+
+export interface BlogPost {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  category: string;
+  author: string;
+  readTime: string;
+  coverImage: string;
+  imageAlt?: string;
+  seoTitle?: string;
+  metaDescription?: string;
+  faqs?: BlogFAQ[];
+  excerpt: string;
+  content: string;
+  tags: string[];
+  status: 'Published' | 'Draft';
+  featured: boolean;
+  publishedAt: string;
+  updatedAt: string;
+}

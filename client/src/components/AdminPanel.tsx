@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
 
 import { Plus, Trash2, Edit3, ArrowLeft, RefreshCw, X, UploadCloud, Image as ImageIcon, AlertCircle, Loader2, Check, LogOut } from 'lucide-react';
-import type { Itinerary } from '../types/travel';
+import type { BlogPost, Itinerary } from '../types/travel';
 import { uploadMultipleImages } from '../utils/imageOptimizer';
 import { useAppDispatch } from '../store/store';
 import { logout } from '../store/slices/authSlice';
+import { AdminBlogsManager } from './AdminBlogsManager';
 
 interface Enquiry {
   id: string;
@@ -29,10 +30,16 @@ import { API_BASE } from '../config/api';
 
 export const AdminPanel = ({ onBackToSite, onRefreshPublicData }: AdminPanelProps) => {
   const dispatch = useAppDispatch();
-  const [activeTab, setActiveTab] = useState<'enquiries' | 'itineraries' | 'analytics'>('enquiries');
+  const [activeTab, setActiveTab] = useState<'enquiries' | 'itineraries' | 'blogs' | 'analytics'>('enquiries');
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [itineraries, setItineraries] = useState<Itinerary[]>([]);
+  const [blogs, setBlogs] = useState<BlogPost[]>([]);
   const [successToast, setSuccessToast] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setSuccessToast(`✓ ${msg}`);
+    setTimeout(() => setSuccessToast(null), 4500);
+  }, []);
   const [stats, setStats] = useState({
     totalEnquiries: 0,
     newEnquiries: 0,
@@ -82,10 +89,11 @@ export const AdminPanel = ({ onBackToSite, onRefreshPublicData }: AdminPanelProp
   const fetchData = useCallback(async () => {
     try {
       const cacheBust = `_t=${Date.now()}`;
-      const [statsRes, enqRes, itinRes] = await Promise.all([
+      const [statsRes, enqRes, itinRes, blogsRes] = await Promise.all([
         fetch(`${API_BASE}/stats?${cacheBust}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null),
         fetch(`${API_BASE}/enquiries?${cacheBust}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null),
         fetch(`${API_BASE}/itineraries?${cacheBust}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null),
+        fetch(`${API_BASE}/blogs?${cacheBust}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : [])).catch(() => []),
       ]);
 
       if (statsRes && enqRes && itinRes) {
@@ -93,6 +101,7 @@ export const AdminPanel = ({ onBackToSite, onRefreshPublicData }: AdminPanelProp
         setStats(statsRes);
         setEnquiries(enqRes);
         setItineraries(itinRes);
+        setBlogs(Array.isArray(blogsRes) ? blogsRes : []);
       } else {
         setIsApiConnected(false);
       }
@@ -103,7 +112,10 @@ export const AdminPanel = ({ onBackToSite, onRefreshPublicData }: AdminPanelProp
   }, []);
 
   useEffect(() => {
-    fetchData();
+    const timer = setTimeout(() => {
+      void fetchData();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchData]);
 
   const handleStatusChange = async (enquiryId: string, newStatus: Enquiry['status']) => {
@@ -199,9 +211,9 @@ export const AdminPanel = ({ onBackToSite, onRefreshPublicData }: AdminPanelProp
           gallery: updatedGallery,
         };
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Image upload failed:', err);
-      setUploadError(err.message || 'Image upload failed. Please try again.');
+      setUploadError(err instanceof Error ? err.message : 'Image upload failed. Please try again.');
     } finally {
       setIsUploadingImages(false);
     }
@@ -570,6 +582,27 @@ export const AdminPanel = ({ onBackToSite, onRefreshPublicData }: AdminPanelProp
             >
               Itinerary Portfolio ({itineraries.length})
             </button>
+
+            <button
+              onClick={() => setActiveTab('blogs')}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                borderBottom: activeTab === 'blogs' ? '2px solid var(--color-pink-accent)' : '2px solid transparent',
+                color: activeTab === 'blogs' ? '#ffffff' : 'rgba(255, 255, 255, 0.55)',
+                fontFamily: 'var(--font-heading)',
+                fontSize: '0.92rem',
+                fontWeight: 600,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                padding: '0.75rem 1rem',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                touchAction: 'manipulation',
+              }}
+            >
+              Journal & Blogs ({blogs.length})
+            </button>
           </div>
 
           {activeTab === 'itineraries' && (
@@ -812,6 +845,15 @@ export const AdminPanel = ({ onBackToSite, onRefreshPublicData }: AdminPanelProp
             ))}
           </div>
         )}
+
+        {/* TAB 3: JOURNAL & BLOGS CRUD */}
+        {activeTab === 'blogs' && (
+          <AdminBlogsManager
+            blogs={blogs}
+            onBlogsChange={setBlogs}
+            onShowToast={showToast}
+          />
+        )}
       </div>
 
       {/* Modal for Creating or Editing Itinerary */}
@@ -897,7 +939,7 @@ export const AdminPanel = ({ onBackToSite, onRefreshPublicData }: AdminPanelProp
                   </label>
                   <select
                     value={formData.region}
-                    onChange={(e) => setFormData({ ...formData, region: e.target.value as any })}
+                    onChange={(e) => setFormData({ ...formData, region: e.target.value as 'polar' | 'mediterranean' | 'asia' | 'latin' | 'africa' })}
                     style={{ width: '100%', padding: '0.65rem', backgroundColor: '#1a1d24', border: '1px solid rgba(255, 255, 255, 0.15)', color: '#fff', borderRadius: '2px' }}
                   >
                     <option value="polar">Polar & Arctic</option>
