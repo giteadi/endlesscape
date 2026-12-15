@@ -608,19 +608,42 @@ function travelAgencySchema() {
     url: SITE_URL,
     telephone: '+91-81302-16668',
     priceRange: '$$$$',
-    description: 'Bespoke ultra-luxury travel agency serving Delhi, Gurugram (Delhi NCR), and discerning travellers across India with private expeditions and tailor-made holidays.',
+    description: 'Bespoke ultra-luxury travel agency serving Delhi, Gurugram, Noida (Delhi NCR), and discerning travellers across India with private expeditions and tailor-made holidays.',
+    serviceArea: {
+      '@type': 'GeoCircle',
+      geoMidpoint: {
+        '@type': 'GeoCoordinates',
+        latitude: 28.5355,
+        longitude: 77.2410,
+      },
+      geoRadius: '60000',
+    },
     areaServed: [
       { '@type': 'City', name: 'New Delhi' },
+      { '@type': 'City', name: 'South Delhi' },
       { '@type': 'City', name: 'Delhi' },
       { '@type': 'City', name: 'Gurugram' },
       { '@type': 'City', name: 'Gurgaon' },
+      { '@type': 'City', name: 'Noida' },
+      { '@type': 'City', name: 'Faridabad' },
       { '@type': 'AdministrativeArea', name: 'Delhi NCR' },
       { '@type': 'Country', name: 'India' },
-      { '@type': 'Continent', name: 'Europe' },
-      { '@type': 'Continent', name: 'Africa' },
-      { '@type': 'Continent', name: 'Asia' },
-      { '@type': 'Place', name: 'Middle East' },
     ],
+    openingHoursSpecification: [
+      {
+        '@type': 'OpeningHoursSpecification',
+        dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+        opens: '09:00',
+        closes: '21:00',
+      },
+    ],
+    contactPoint: {
+      '@type': 'ContactPoint',
+      telephone: '+91-81302-16668',
+      contactType: 'customer service',
+      areaServed: 'IN',
+      availableLanguage: ['English', 'Hindi'],
+    },
   };
 }
 
@@ -687,6 +710,7 @@ app.get('/sitemap.xml', (req, res) => {
     { loc: `${SITE_URL}/experiences`, lastmod: today, priority: '0.8' },
     { loc: `${SITE_URL}/luxury-travel-agency-delhi`, lastmod: today, priority: '0.85' },
     { loc: `${SITE_URL}/luxury-travel-agency-gurugram`, lastmod: today, priority: '0.85' },
+    { loc: `${SITE_URL}/luxury-travel-agency-noida`, lastmod: today, priority: '0.85' },
     ...publishedBlogs.map((b) => ({
       loc: `${SITE_URL}/blog/${encodeURIComponent(b.slug || b.id)}`,
       lastmod: (b.updatedAt || b.publishedAt || today).split('T')[0],
@@ -943,10 +967,27 @@ const LOCAL_CITY_PAGES = {
         answer: 'You can enquire online or connect directly with our concierge on WhatsApp (+91 81302 16668) for a tailored proposal within 24 hours.'
       }
     ]
+  },
+  '/luxury-travel-agency-noida': {
+    city: 'Noida & Greater Noida',
+    title: 'Luxury Travel Agency in Noida | Bespoke Holidays — Endlesscape',
+    description: 'Bespoke ultra-luxury travel concierge serving Noida, Sector 15A, Sector 44, and Greater Noida. Custom international honeymoons, private safaris, and visa assistance.',
+    h1: 'BESPOKE LUXURY TRAVEL CONCIERGE IN NOIDA',
+    intro: 'Serving discerning travellers across Noida and Delhi NCR with private villa escapes, curated European & Japanese itineraries, and seamless door-to-door concierge service.',
+    faqs: [
+      {
+        question: 'Does Endlesscape serve clients in Noida and Greater Noida?',
+        answer: 'Yes, our luxury travel specialists provide private consultations and end-to-end trip planning for clients across Noida, Greater Noida, and Delhi NCR.'
+      },
+      {
+        question: 'Are visa and private airport transfers included?',
+        answer: 'Yes, we handle bespoke visa guidance, VIP airport meet-and-greet at IGI Delhi (DEL), and private chauffeured transfers worldwide.'
+      }
+    ]
   }
 };
 
-app.get(['/luxury-travel-agency-delhi', '/luxury-travel-agency-gurugram'], (req, res) => {
+app.get(['/luxury-travel-agency-delhi', '/luxury-travel-agency-gurugram', '/luxury-travel-agency-noida'], (req, res) => {
   const cfg = LOCAL_CITY_PAGES[req.path];
   const db = readDB();
   const itineraries = (db.itineraries || []).slice(0, 6);

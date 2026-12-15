@@ -76,7 +76,12 @@ export function App() {
       if (window.location.hash.toLowerCase() === '#admin') return;
       const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
 
-      if (pathname === '/' || pathname === '/luxury-travel-agency-delhi' || pathname === '/luxury-travel-agency-gurugram') {
+      if (
+        pathname === '/' ||
+        pathname === '/luxury-travel-agency-delhi' ||
+        pathname === '/luxury-travel-agency-gurugram' ||
+        pathname === '/luxury-travel-agency-noida'
+      ) {
         dispatch(navigateHome());
       } else if (pathname === '/blog' || pathname === '/blogs') {
         dispatch(openBlogsPage());
